@@ -98,13 +98,36 @@ Headless real robot or mock hardware (do not run them together, nor with the sim
 
 ```bash
 cd src/simple_ur_cell/docker
-docker compose build   # forwards the SSH agent for the git@ dependencies (ssh-add first)
+docker compose --profile descriptions build simple_ur_cell_descriptions simple_ur_cell_mock
 ```
+
+The dependencies are public and cloned over HTTPS; no credentials are needed.
 
 Run the mocked robot:
 ```sh
-docker compose up simple_ur_cell_mock
-``` 
+docker compose up -d simple_ur_cell_mock
+```
+
+### Workshop: step 1 of 3 (mock robot)
+
+The workshop uses Cyclone DDS. Set it in every terminal, then build and start as above:
+
+```sh
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+```
+
+With the default Fast DDS, `/joint_states` does not reach the planning server: the robot container
+runs as root, the other containers as your user, and Fast DDS shared memory does not work between
+them.
+
+Check that the robot publishes:
+
+```sh
+docker compose exec simple_ur_cell_mock /entrypoint.sh ros2 topic echo --once /joint_states
+```
+
+Next: step 2, the planning server and RViz, in
+[`revised_planning_server/docker`](https://github.com/ROS-Industrial-Session-C/revised_planning_server/tree/ros2/docker).
 
 Or run the real robot:
 ```sh
@@ -115,7 +138,7 @@ The containers use `network_mode: host` and `ipc: host` so external ROS 2 Jazzy 
 
 ### Descriptions image
 
-`simple_ur_cell_descriptions:jazzy` is a data-only image (`FROM scratch`) with the descriptions as one ament prefix in `/opt/robot_descriptions`: the cell packages, the MoveIt config (for the SRDF), the source description repos, and the apt description packages they declare (e.g. `ur_description`). Other containers mount it read-only instead of building the descriptions themselves, e.g. [`revised_planning_server`](https://github.com/ISW-IPA-Collaboration/revised_planning_server) (`ROBOT_DESCRIPTIONS_IMAGE` in its `docker/.env`). [`docker/robot.env`](docker/robot.env), installed as `/opt/robot_descriptions/robot.env`, tells those containers how to load the robot: URDF, Tesseract SRDF (`simple_ur_cell_moveit_config/config/simple_ur_cell_tesseract.srdf.xacro`, with the UR kinematics in `tesseract_kinematics_plugins.yaml`), the MoveIt SRDF (`MOVEIT_SEMANTIC_FILE=config/simple_ur_cell.srdf.xacro`, used e.g. by `move_group_server`) and their xacro arguments (`XACRO_ARGS`, empty by default). To build it:
+`simple_ur_cell_descriptions:jazzy` is a data-only image (`FROM scratch`) with the descriptions as one ament prefix in `/opt/robot_descriptions`: the cell packages, the MoveIt config (for the SRDF), the source description repos, and the apt description packages they declare (e.g. `ur_description`). Other containers mount it read-only instead of building the descriptions themselves, e.g. [`revised_planning_server`](https://github.com/ROS-Industrial-Session-C/revised_planning_server) (`ROBOT_DESCRIPTIONS_IMAGE` in its `docker/.env`). [`docker/robot.env`](docker/robot.env), installed as `/opt/robot_descriptions/robot.env`, tells those containers how to load the robot: URDF, Tesseract SRDF (`simple_ur_cell_moveit_config/config/simple_ur_cell_tesseract.srdf.xacro`, with the UR kinematics in `tesseract_kinematics_plugins.yaml`), the MoveIt SRDF (`MOVEIT_SEMANTIC_FILE=config/simple_ur_cell.srdf.xacro`, used e.g. by `move_group_server`) and their xacro arguments (`XACRO_ARGS`, empty by default). To build it:
 
 ```bash
 docker compose --profile descriptions build simple_ur_cell_descriptions
